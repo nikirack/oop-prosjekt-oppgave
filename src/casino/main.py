@@ -15,25 +15,30 @@ def main() -> None:
 
     storage = PlayerStorage("data/player.json")
 
-    player: Player = select_player(storage)
-
-    storage.update_and_save(player.to_dict())
-
-    casino = Casino(
-        storage=storage,
-        player=player,
-        games=[
-            RPS(),
-            Roulette(),
-        ]
-    )
+    player: Player | None = None
 
     try:
-        casino.run()
+        while True:
+            player = select_player(storage)
+
+            storage.update_and_save(player.to_dict())
+
+            casino = Casino(
+                storage=storage,
+                player=player,
+                games=[
+                    RPS(),
+                    Roulette(),
+                ]
+            )
+
+            if casino.run():
+                break
     except KeyboardInterrupt:
         info("\nBye")
     finally:
-        storage.update_and_save(player.to_dict())
+        if player is not None:
+            storage.update_and_save(player.to_dict())
         time.sleep(1.5)
         clear()
 

@@ -154,7 +154,8 @@ class Casino:
         require_enter()
 
     # Hovedmetoden til klassen, denne starter loopen som er selve casinoen
-    def run(self) -> None:
+    # Returnerer True hvis programmet skal avsluttes, False hvis spilleren logget ut
+    def run(self) -> bool:
         while True:
             clear()
 
@@ -168,6 +169,7 @@ class Casino:
                 options={
                     1: "Play",
                     2: "Stats",
+                    3: "Log out",
                 },
                 footer="Exit"
             )
@@ -178,10 +180,14 @@ class Casino:
                 case 0:
                     clear()
                     self.storage.update_and_save(self.player.to_dict())
-                    return
+                    return True
                 case 1:
                     self._select_game()
                 case 2:
                     self._statistics_page()
+                case 3:
+                    clear()
+                    self.storage.update_and_save(self.player.to_dict())
+                    return False
                 case _:
                     pass
