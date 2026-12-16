@@ -1,25 +1,54 @@
-name: Bygg programmet
+name: Bygg og gi ut
 
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Versjon, f.eks. v0.2.0. Tom = automatisk (v0.1.<kjøringsnummer>)"
+        required: false
+      mac:
+        description: "Bygg også for Mac"
+        type: boolean
+        default: true
 
 jobs:
+  plan:
+    name: Bestem versjon og plattformer
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set.outputs.matrix }}
+      tag: ${{ steps.set.outputs.tag }}
+    steps:
+      - id: set
+        env:
+          VERSJON: ${{ inputs.version }}
+          MED_MAC: ${{ inputs.mac }}
+        run: |
+          tag="$VERSJON"
+          if [ -z "$tag" ]; then
+            tag="v0.1.$GITHUB_RUN_NUMBER"
+          fi
+          case "$tag" in
+            v*) ;;
+            *) tag="v$tag" ;;
+          esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+          if [ "$MED_MAC" = "true" ]; then
+            echo 'matrix={"include":[{"os":"windows-latest","label":"Windows"},{"os":"macos-latest","label":"Mac"}]}' >> "$GITHUB_OUTPUT"
+          else
+            echo 'matrix={"include":[{"os":"windows-latest","label":"Windows"}]}' >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Bygg (${{ matrix.label }})
+    needs: plan
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            label: Windows
-          - os: macos-latest        # Apple Silicon (M1 eller nyere)
-            label: Mac
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     defaults:
       run:
         shell: bash
@@ -45,9 +74,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Lag GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    name: Lag tag og release
+    needs: [plan, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -57,8 +85,14 @@ jobs:
           path: release
           merge-multiple: true
 
+      - name: Vis hva som publiseres
+        run: ls -l release
+
       - uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ needs.plan.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ needs.plan.outputs.tag }}
           files: release/*
           body: |
             ## Last ned og kjør
