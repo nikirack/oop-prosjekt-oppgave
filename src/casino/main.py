@@ -1,4 +1,5 @@
 import time
+from pathlib import Path
 
 from casino.app import Casino, select_player
 from casino.games import RPS, Roulette
@@ -12,8 +13,9 @@ Hånterer valg av spiller, og casino
 """
 
 def main() -> None:
+    datadir = Path.home() / ".casinogame"
 
-    storage = PlayerStorage("data/player.json")
+    storage = PlayerStorage(datadir / "player.json")
 
     player: Player | None = None
 
